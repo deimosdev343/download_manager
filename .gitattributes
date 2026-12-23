@@ -1,0 +1,5 @@
+# Android shell scripts and module.prop must use LF line endings,
+# or they break on device. Keep the flashable zip as binary.
+*.sh   text eol=lf
+*.prop text eol=lf
+*.zip  binary
