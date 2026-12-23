@@ -1,6 +1,6 @@
-id=hello_world
-name=Hello World
+id=download_manager
+name=Download Manager
 version=v1.0
 versionCode=1
 author=you
-description=The most basic root module: logs "Hello World" at boot.
+description=manage downloads

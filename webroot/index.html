@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hello World</title>
+  <style>
+    body { font-family: sans-serif; margin: 16px; background: #111; color: #eee; }
+    h1 { font-size: 1.3em; }
+    li { padding: 6px 0; border-bottom: 1px solid #333; word-break: break-all; }
+    .muted { color: #999; }
+    button { padding: 8px 14px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Download folder</h1>
+  <p class="muted" id="status">Loading…</p>
+  <ul id="files"></ul>
+  <button id="refresh">Refresh</button>
+
+  <script>
+    const DIR = "/sdcard/Download";
+    let cbId = 0;
+
+    // Run a root shell command through the KernelSU WebUI bridge.
+    function exec(cmd) {
+      return new Promise((resolve, reject) => {
+        if (typeof ksu === "undefined") {
+          reject(new Error("Not running inside a KernelSU WebUI"));
+          return;
+        }
+        const name = "exec_cb_" + (cbId++);
+        window[name] = (errno, stdout, stderr) => {
+          delete window[name];
+          errno === 0 ? resolve(stdout) : reject(new Error(stderr || "exit " + errno));
+        };
+        ksu.exec(cmd, "{}", name);
+      });
+    }
+
+    async function load() {
+      const status = document.getElementById("status");
+      const list = document.getElementById("files");
+      status.textContent = "Loading…";
+      list.innerHTML = "";
+      try {
+        // Newest first.
+        const out = await exec(`mkdir -p ${DIR} && ls -1t ${DIR}`);
+        const files = out.split("\n").filter(Boolean);
+        status.textContent = files.length + " item(s) in " + DIR;
+        for (const f of files) {
+          const li = document.createElement("li");
+          li.textContent = f;
+          list.appendChild(li);
+        }
+      } catch (e) {
+        status.textContent = "Error: " + e.message;
+      }
+    }
+
+    document.getElementById("refresh").addEventListener("click", load);
+    load();
+  </script>
+</body>
+</html>
