@@ -4,8 +4,8 @@
 # seconds. When a new, finished file appears, it opens this module's WebUI.
 
 MODDIR=${0%/*}
-MODID=hello_world
-MODNAME="Hello World"
+MODID=download_manager
+MODNAME="Download Manager"
 
 DOWNLOAD_DIR=/sdcard/Download
 INTERVAL=10                                # seconds between scans
@@ -62,7 +62,6 @@ open_webui() {
   return 1
 }
 
-# Report files in the folder that are not in $SEEN yet. Returns 0 if any.
 scan() {
   FOUND=1
   for f in "$DOWNLOAD_DIR"/*; do
@@ -87,8 +86,6 @@ main() {
   wait_for_storage
   ensure_download_dir
 
-  # Seed the list with what is already there, so only files that
-  # arrive after boot open the WebUI.
   : > "$SEEN"
   scan >/dev/null
   log_msg "Watching $DOWNLOAD_DIR every ${INTERVAL}s"

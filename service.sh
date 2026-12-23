@@ -2,7 +2,7 @@
 # Runs once per boot, as root, in "late_start service" mode.
 
 MODDIR=${0%/*}
-LOGFILE=/data/local/tmp/hello_world.log
+LOGFILE=/data/local/tmp/download_manager.log
 
 say_hello() {
   log -t hello_world "Hello World"
