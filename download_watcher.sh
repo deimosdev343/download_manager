@@ -11,6 +11,7 @@ DOWNLOAD_DIR=/sdcard/Download
 INTERVAL=10                                # seconds between scans
 STATE_DIR=/data/local/tmp/$MODID
 SEEN="$STATE_DIR/seen.txt"                 # files already reported
+STAMP="$STATE_DIR/last_scan"               # time of the last scan (epoch s)
 PIDFILE="$STATE_DIR/watcher.pid"
 LOGFILE=/data/local/tmp/hello_world.log
 
@@ -46,6 +47,19 @@ is_partial() {
   return 1
 }
 
+# Print the stored scan time. If none is stored (or it is not a number),
+# store the current time first, so files already there are not reported.
+load_stamp() {
+  LAST=$(cat "$STAMP" 2>/dev/null)
+  case "$LAST" in
+    ''|*[!0-9]*)
+      LAST=$(date +%s)
+      echo "$LAST" > "$STAMP"
+      ;;
+  esac
+  echo "$LAST"
+}
+
 open_webui() {
   # Root can start these activities even though they are not exported.
   # KernelSU manager:
@@ -62,14 +76,17 @@ open_webui() {
   return 1
 }
 
+# Report finished files modified after the time given in $1.
+# Returns 0 if it found any, 1 if not.
 scan() {
+  since=$1
   FOUND=1
   for f in "$DOWNLOAD_DIR"/*; do
     [ -f "$f" ] || continue
     name=${f##*/}
     is_partial "$name" && continue
-    grep -qxF "$name" "$SEEN" 2>/dev/null && continue
-    echo "$name" >> "$SEEN"
+    mtime=$(stat -c %Y "$f" 2>/dev/null) || continue
+    [ "$mtime" -gt "$since" ] || continue
     log_msg "New download: $name"
     FOUND=0
   done
