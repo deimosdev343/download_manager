@@ -65,17 +65,21 @@ save_stamp() {
 }
 
 open_webui() {
-  # Root can start these activities even though they are not exported.
-  # KernelSU manager:
   if pm path me.weishu.kernelsu >/dev/null 2>&1; then
+    # KernelSU manager 3.x reads the module id from the intent data URI
+    # (ksu://webui?id=<module>); extras are ignored. Older builds and
+    # KsuWebUI still read the "id" extra, so pass both.
     am start -n me.weishu.kernelsu/.ui.webui.WebUIActivity \
+      -d "ksu://webui?id=$MODID" \
       -e id "$MODID" -e name "$MODNAME" >/dev/null 2>&1 && return 0
   fi
-  # KsuWebUI standalone (for Magisk users):
+
+  # optional fallbacks: standalone hosts still take the extra
   if pm path io.github.a13e300.ksuwebui >/dev/null 2>&1; then
     am start -n io.github.a13e300.ksuwebui/.WebUIActivity \
-      -e id "$MODID" -e name "$MODNAME" >/dev/null 2>&1 && return 0
+      -e id "$MODID" >/dev/null 2>&1 && return 0
   fi
+
   log_msg "No WebUI host app found (install KernelSU or KsuWebUI)"
   return 1
 }
