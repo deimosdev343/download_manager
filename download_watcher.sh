@@ -10,7 +10,6 @@ MODNAME="Download Manager"
 DOWNLOAD_DIR=/sdcard/Download
 INTERVAL=10                                # seconds between scans
 STATE_DIR=/data/local/tmp/$MODID
-SEEN="$STATE_DIR/seen.txt"                 # files already reported
 STAMP="$STATE_DIR/last_scan"               # time of the last scan (epoch s)
 PIDFILE="$STATE_DIR/watcher.pid"
 LOGFILE=/data/local/tmp/hello_world.log
@@ -60,6 +59,11 @@ load_stamp() {
   echo "$LAST"
 }
 
+# Store the time given in $1 as the new scan time.
+save_stamp() {
+  echo "$1" > "$STAMP"
+}
+
 open_webui() {
   # Root can start these activities even though they are not exported.
   # KernelSU manager:
@@ -103,16 +107,18 @@ main() {
   wait_for_storage
   ensure_download_dir
 
-  : > "$SEEN"
-  scan >/dev/null
+  load_stamp >/dev/null        # create the stored time if there is none
   log_msg "Watching $DOWNLOAD_DIR every ${INTERVAL}s"
 
   while true; do
     sleep "$INTERVAL"
     ensure_download_dir
-    if scan; then
+    last=$(load_stamp)
+    now=$(date +%s)            # taken before the scan, so nothing is missed
+    if scan "$last"; then
       open_webui
     fi
+    save_stamp "$now"
   done
 }
 
