@@ -41,7 +41,7 @@
     const DIR = "/sdcard/Download";
     let cbId = 0;
 
-    // Run a root shell command through the KernelSU WebUI bridge.
+    
     function exec(cmd) {
       return new Promise((resolve, reject) => {
         if (typeof ksu === "undefined") {
@@ -57,16 +57,13 @@
       });
     }
 
-    // Quote a string so the shell treats it as one plain word, whatever
-    // it contains (spaces, quotes, $, ;, ...). Use it on every path in exec().
+    
     function shq(s) {
       return "'" + String(s).replace(/'/g, "'\\''") + "'";
     }
 
     const ROOT = "/sdcard";    // the folder browser never goes above this
 
-    // Resolve to the names of the folders inside `path`, sorted A-Z.
-    // Hidden folders (".thumbnails") and /sdcard/Android are left out.
     async function listDirs(path) {
       // ls -p puts "/" after folder names; ls skips dot-names by default.
       const out = await exec(`ls -1p ${shq(path)}`);
