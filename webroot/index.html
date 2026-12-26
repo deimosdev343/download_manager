@@ -44,6 +44,20 @@
       return "'" + String(s).replace(/'/g, "'\\''") + "'";
     }
 
+    const ROOT = "/sdcard";    // the folder browser never goes above this
+
+    // Resolve to the names of the folders inside `path`, sorted A-Z.
+    // Hidden folders (".thumbnails") and /sdcard/Android are left out.
+    async function listDirs(path) {
+      // ls -p puts "/" after folder names; ls skips dot-names by default.
+      const out = await exec(`ls -1p ${shq(path)}`);
+      return out.split("\n")
+        .filter(line => line.endsWith("/"))
+        .map(line => line.slice(0, -1))
+        .filter(name => !(path === ROOT && name === "Android"))
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+    }
+
     async function load() {
       const status = document.getElementById("status");
       const list = document.getElementById("files");
