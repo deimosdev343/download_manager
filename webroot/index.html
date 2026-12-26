@@ -3,20 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hello World</title>
+  <title>Download Manager</title>
   <style>
     body { font-family: sans-serif; margin: 16px; background: #111; color: #eee; }
     h1 { font-size: 1.3em; }
     li { padding: 6px 0; border-bottom: 1px solid #333; word-break: break-all; }
+    li.file, li.dir { cursor: pointer; }
+    li.file:active, li.dir:active { background: #222; }
+    li.dir::before { content: "📁 "; }
     .muted { color: #999; }
+    .error { color: #f77; }
     button { padding: 8px 14px; margin-top: 12px; }
+    button:disabled { opacity: 0.4; }
   </style>
 </head>
 <body>
-  <h1>Download folder</h1>
-  <p class="muted" id="status">Loading…</p>
-  <ul id="files"></ul>
-  <button id="refresh">Refresh</button>
+  <!-- File list (shown normally) -->
+  <div id="main">
+    <h1>Download folder</h1>
+    <p class="muted" id="status">Loading…</p>
+    <ul id="files"></ul>
+    <button id="refresh">Refresh</button>
+  </div>
+
+  <!-- Folder browser (shown after tapping a file) -->
+  <div id="picker" hidden>
+    <h1>Move <span id="pick-file"></span></h1>
+    <p class="muted">To: <span id="pick-path"></span></p>
+    <button id="pick-up">⬆ Up</button>
+    <ul id="pick-dirs"></ul>
+    <p class="error" id="pick-error"></p>
+    <button id="pick-move">Move here</button>
+    <button id="pick-cancel">Cancel</button>
+  </div>
 
   <script>
     const DIR = "/sdcard/Download";
@@ -64,19 +83,86 @@
       status.textContent = "Loading…";
       list.innerHTML = "";
       try {
-        // Newest first.
-        const out = await exec(`mkdir -p ${DIR} && ls -1t ${DIR}`);
-        const files = out.split("\n").filter(Boolean);
-        status.textContent = files.length + " item(s) in " + DIR;
+        // Newest first. -p marks folders with "/", so they can be left out.
+        const out = await exec(`mkdir -p ${shq(DIR)} && ls -1pt ${shq(DIR)}`);
+        const files = out.split("\n").filter(line => line && !line.endsWith("/"));
+        status.textContent = files.length + " file(s) in " + DIR + ". Tap one to move it.";
         for (const f of files) {
           const li = document.createElement("li");
+          li.className = "file";
           li.textContent = f;
+          li.addEventListener("click", () => openPicker(f));
           list.appendChild(li);
         }
       } catch (e) {
         status.textContent = "Error: " + e.message;
       }
     }
+
+    // --- Folder browser ---------------------------------------------------
+
+    let pickFile = null;       // name of the file being moved
+    let pickPath = ROOT;       // folder currently shown in the browser
+    let pickRun = 0;           // bumps on every render, to drop stale results
+
+    // Show the folder browser for file `name`, starting at /sdcard.
+    function openPicker(name) {
+      pickFile = name;
+      document.getElementById("pick-file").textContent = name;
+      document.getElementById("main").hidden = true;
+      document.getElementById("picker").hidden = false;
+      renderPicker(ROOT);
+    }
+
+    // Go back to the file list.
+    function closePicker() {
+      pickFile = null;
+      document.getElementById("picker").hidden = true;
+      document.getElementById("main").hidden = false;
+    }
+
+    // Show the folders inside `path`, and set the buttons for that folder.
+    async function renderPicker(path) {
+      const run = ++pickRun;
+      const list = document.getElementById("pick-dirs");
+      const error = document.getElementById("pick-error");
+      pickPath = path;
+      document.getElementById("pick-path").textContent = path;
+      document.getElementById("pick-up").disabled = (path === ROOT);
+      document.getElementById("pick-move").disabled = (path === DIR);
+      error.textContent = (path === DIR) ? "The file is already in this folder." : "";
+      list.innerHTML = "<li class='muted'>Loading…</li>";
+
+      try {
+        const dirs = await listDirs(path);
+        if (run !== pickRun) return;   // the user already went elsewhere
+        list.innerHTML = "";
+        if (dirs.length === 0) {
+          list.innerHTML = "<li class='muted'>(no folders here)</li>";
+        }
+        for (const d of dirs) {
+          const li = document.createElement("li");
+          li.className = "dir";
+          li.textContent = d;
+          li.addEventListener("click", () => renderPicker(path + "/" + d));
+          list.appendChild(li);
+        }
+      } catch (e) {
+        if (run !== pickRun) return;
+        list.innerHTML = "";
+        error.textContent = "Error: " + e.message;
+      }
+    }
+
+    document.getElementById("pick-up").addEventListener("click", () => {
+      renderPicker(pickPath.slice(0, pickPath.lastIndexOf("/")));
+    });
+    document.getElementById("pick-cancel").addEventListener("click", closePicker);
+    document.getElementById("pick-move").addEventListener("click", () => {
+      moveFile(pickFile, pickPath);
+    });
+
+    // --- Start -------------------------------------------------------------
 
     document.getElementById("refresh").addEventListener("click", load);
     load();
