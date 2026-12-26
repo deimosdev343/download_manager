@@ -13,7 +13,13 @@
     li.dir::before { content: "📁 "; }
     .muted { color: #999; }
     .error { color: #f77; }
-    button { padding: 8px 14px; margin-top: 12px; }
+    button {
+      padding: 8px 14px; margin-top: 12px;
+      background: #fff; color: #000;
+      border: 1px solid #fff; border-radius: 4px;
+      font: inherit; cursor: pointer;
+    }
+    button:active { background: #ccc; }
     button:disabled { opacity: 0.4; }
   </style>
 </head>
