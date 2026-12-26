@@ -162,6 +162,36 @@
       moveFile(pickFile, pickPath);
     });
 
+    // Move file `name` from the Download folder into `destDir`.
+    // Never overwrites: if a file with that name is already there, it stops.
+    async function moveFile(name, destDir) {
+      const error = document.getElementById("pick-error");
+      const button = document.getElementById("pick-move");
+      if (destDir === DIR) {
+        error.textContent = "The file is already in this folder.";
+        return;
+      }
+
+      const src = DIR + "/" + name;
+      const dest = destDir + "/" + name;
+      button.disabled = true;          // no double moves from a double tap
+      error.textContent = "Moving…";
+      try {
+        // "--" so a name starting with "-" is not read as an option.
+        await exec(
+          `if [ -e ${shq(dest)} ]; then ` +
+          `echo "A file with this name is already in that folder." >&2; exit 1; fi; ` +
+          `mv -- ${shq(src)} ${shq(dest)}`
+        );
+        closePicker();
+        await load();
+        document.getElementById("status").textContent = "Moved " + name + " to " + destDir;
+      } catch (e) {
+        error.textContent = "Error: " + e.message;
+        button.disabled = false;
+      }
+    }
+
     // --- Start -------------------------------------------------------------
 
     document.getElementById("refresh").addEventListener("click", load);
