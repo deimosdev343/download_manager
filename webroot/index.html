@@ -38,6 +38,12 @@
       });
     }
 
+    // Quote a string so the shell treats it as one plain word, whatever
+    // it contains (spaces, quotes, $, ;, ...). Use it on every path in exec().
+    function shq(s) {
+      return "'" + String(s).replace(/'/g, "'\\''") + "'";
+    }
+
     async function load() {
       const status = document.getElementById("status");
       const list = document.getElementById("files");
