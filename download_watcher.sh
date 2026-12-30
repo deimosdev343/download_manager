@@ -23,7 +23,8 @@ log_msg() {
 already_running() {
   [ -f "$PIDFILE" ] || return 1
   OLDPID=$(cat "$PIDFILE")
-  [ -n "$OLDPID" ] && [ -d "/proc/$OLDPID" ] && grep -q download_watcher "/proc/$OLDPID/cmdline" 2>/dev/null
+  # The pid file survives reboots, so it may hold this process's own pid.
+  [ -n "$OLDPID" ] && [ "$OLDPID" != "$$" ] && [ -d "/proc/$OLDPID" ] && grep -q download_watcher "/proc/$OLDPID/cmdline" 2>/dev/null
 }
 
 wait_for_storage() {
@@ -64,37 +65,57 @@ save_stamp() {
   echo "$1" > "$STAMP"
 }
 
+# Run "am start" with the given arguments. Logs the output if it fails.
+# Some Android versions exit 0 on errors, so the output is checked too.
+start_activity() {
+  out=$(am start "$@" 2>&1)
+  rc=$?
+  case "$out" in
+    *Error*|*Exception*) rc=1 ;;
+  esac
+  [ "$rc" -eq 0 ] || log_msg "am start failed: $out"
+  return $rc
+}
+
 open_webui() {
+  host_found=1
   if pm path me.weishu.kernelsu >/dev/null 2>&1; then
+    host_found=0
     # KernelSU manager 3.x reads the module id from the intent data URI
     # (ksu://webui?id=<module>); extras are ignored. Older builds and
     # KsuWebUI still read the "id" extra, so pass both.
-    am start -n me.weishu.kernelsu/.ui.webui.WebUIActivity \
+    start_activity -n me.weishu.kernelsu/.ui.webui.WebUIActivity \
       -d "ksu://webui?id=$MODID" \
-      -e id "$MODID" -e name "$MODNAME" >/dev/null 2>&1 && return 0
+      -e id "$MODID" -e name "$MODNAME" && return 0
   fi
 
   # optional fallbacks: standalone hosts still take the extra
   if pm path io.github.a13e300.ksuwebui >/dev/null 2>&1; then
-    am start -n io.github.a13e300.ksuwebui/.WebUIActivity \
-      -e id "$MODID" >/dev/null 2>&1 && return 0
+    host_found=0
+    start_activity -n io.github.a13e300.ksuwebui/.WebUIActivity \
+      -e id "$MODID" && return 0
   fi
 
-  log_msg "No WebUI host app found (install KernelSU or KsuWebUI)"
+  [ "$host_found" -eq 0 ] ||
+    log_msg "No WebUI host app found (install KernelSU or KsuWebUI)"
   return 1
 }
 
-# Report finished files modified after the time given in $1.
+# Report finished files that appeared from time $1 up to, not including, $2.
+# Uses the change time (%Z), not the modified time (%Y): browsers rename the
+# partial file when the download ends, and a rename only updates %Z.
+# Files changed during second $2 are left for the next scan.
 # Returns 0 if it found any, 1 if not.
 scan() {
   since=$1
+  before=$2
   FOUND=1
   for f in "$DOWNLOAD_DIR"/*; do
     [ -f "$f" ] || continue
     name=${f##*/}
     is_partial "$name" && continue
-    mtime=$(stat -c %Y "$f" 2>/dev/null) || continue
-    [ "$mtime" -gt "$since" ] || continue
+    ctime=$(stat -c %Z "$f" 2>/dev/null) || continue
+    [ "$ctime" -ge "$since" ] && [ "$ctime" -lt "$before" ] || continue
     log_msg "New download: $name"
     FOUND=0
   done
@@ -119,7 +140,7 @@ main() {
     ensure_download_dir
     last=$(load_stamp)
     now=$(date +%s)            # taken before the scan, so nothing is missed
-    if scan "$last"; then
+    if scan "$last" "$now"; then
       open_webui
     fi
     save_stamp "$now"
